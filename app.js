@@ -427,16 +427,17 @@ async function pin(){
     pip=w;const doc=w.document;doc.documentElement.lang='ko';doc.documentElement.dataset.mode='pc';doc.title=document.title;
     const sheet=doc.createElement('link');sheet.rel='stylesheet';sheet.href=document.querySelector('link[rel=stylesheet]').href;
     doc.head.append(sheet);
+    doc.addEventListener('keydown',keyboard);
     w.addEventListener('pagehide',()=>{if(pip===w)restore()},{once:true});
     moveTo(doc);
   }catch{restore();toast('항상 위 창을 열 수 없습니다.')}
 }
 function keyboard(e){
   const k=e.key.toLowerCase();
-  if(e.isComposing||e.keyCode===229||$('modal').open)return;
+  if(e.target.ownerDocument!==current()||!token||e.isComposing||e.keyCode===229||$('modal').open)return;
   if((e.metaKey||e.ctrlKey)&&k==='s'){e.preventDefault();sync(true)}
   if((e.metaKey||e.ctrlKey)&&k==='k'){e.preventDefault();$('search').focus();$('search').select()}
-  const row=e.target.closest('.edit');if(!row)return;
+  const row=e.target.closest?.('.edit');if(!row)return;
   const d=editors.find(x=>x.key===row.dataset.editor);
   if(!d)return;
   if(k==='enter'&&!e.shiftKey&&e.target.tagName==='TEXTAREA'){
@@ -471,7 +472,7 @@ $('scroll').addEventListener('focusout',leaveEdit);
 $('scroll').addEventListener('focusin',e=>{
   if(e.target.classList.contains('entry'))size(e.target);
 });
-root.addEventListener('keydown',keyboard);
+document.addEventListener('keydown',keyboard);
 $('reset').onclick=reset;$('up').onclick=()=>go();$('down').onclick=()=>enterNew(false);
 $('new').onclick=()=>enterNew();$('more').onclick=addRows;$('close').onclick=closeDialog;
 $('save').onclick=()=>sync(true);$('sync').onclick=doStatus;$('status').onclick=doStatus;

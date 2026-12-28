@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="forest" x1=".21" y1="0" x2=".75" y2="1">
+      <stop stop-color="#1cc9ac"/>
+      <stop offset=".49" stop-color="#008579"/>
+      <stop offset="1" stop-color="#00463f"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".22" y2=".99">
+      <stop stop-color="#b6fff0" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#50e6bf" stop-opacity=".24"/>
+    </linearGradient>
+    <linearGradient id="bud" x1=".2" y1=".95" x2=".82" y2=".1">
+      <stop stop-color="#6af7ad"/>
+      <stop offset="1" stop-color="#e5ff8a"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".9" y1=".1" x2=".24" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#b8fff0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="32" fill="url(#forest)"/>
+  <rect x="3.2" y="3.2" width="121.6" height="121.6" rx="31" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <path fill="url(#bud)" d="M54 52C52 28 72 19 94 18Q97 18 96 21C93 43 81 55 61 55Q68 43 83 32Q66 39 54 52Z"/>
+  <path fill="#00332f" opacity=".3" d="M20 55Q43 55 64 70Q85 55 108 55V96Q82 96 64 109Q46 96 20 96Z"/>
+  <path fill="#fff" d="M60 102C52 95 37 90 23 90Q19 90 19 86V54Q19 50 23 50Q46 51 60 65Z"/>
+  <path fill="url(#paper)" d="M68 102C76 95 91 90 105 90Q109 90 109 86V54Q109 50 105 50Q82 51 68 65Z"/>
+</svg>

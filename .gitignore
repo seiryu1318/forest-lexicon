@@ -1,0 +1,17 @@
+.private/
+.local/
+*.exe
+*.lnk
+*.dll
+*.pdb
+*.log
+*.zip
+*.user
+*.key
+bin/
+obj/
+node_modules/
+.clasp*
+appsscript/
+*직전본*
+*.local.*

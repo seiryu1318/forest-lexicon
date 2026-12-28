@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" data-mode="pc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#073f3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="표현 사전">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com">
+<title>자체 표현 사전</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="./assets/forest.webp" as="image">
+<link rel="stylesheet" href="./style.css">
+<script src="./icons.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<main id="app">
+  <div class="land" aria-hidden="true"><i></i><b></b></div>
+  <div class="shell">
+    <header class="bar glass">
+      <div class="brand"><img src="./assets/icon.svg" alt=""><h1>자체 표현 사전</h1><span id="total"></span></div>
+      <label class="search"><i data-i="search"></i><input id="search" type="search" placeholder="표현 검색" aria-label="표현 검색" autocomplete="off" spellcheck="false"><kbd>Ctrl K</kbd></label>
+      <div class="tools">
+        <button id="pin" role="switch" aria-checked="false" title="항상 위에" aria-label="항상 위에"><i data-i="pin"></i><span>항상 위에</span><em></em></button>
+        <button id="device" class="ic" data-i="devices" title="기기 연결" aria-label="기기 연결"></button>
+        <button id="install" class="ic" data-i="install" title="홈 화면에 추가" aria-label="홈 화면에 추가"></button>
+        <button id="sync" class="ic" data-i="cloud" title="동기화" aria-label="동기화"></button>
+        <button id="save" class="ic" data-i="save" title="지금 저장 (Ctrl S)" aria-label="수동 저장"></button>
+        <button id="new" class="ic" data-i="plus" title="새 표현 입력" aria-label="새 표현 입력"></button>
+      </div>
+    </header>
+    <section class="panel glass" aria-label="표현 사전">
+      <nav id="nav" aria-label="유형 필터"></nav>
+      <section class="grid" role="table" aria-label="표현 목록">
+        <div class="head line" role="row">
+          <div role="columnheader"><button data-key="0">No.</button></div>
+          <div role="columnheader"><button data-key="1">유형</button></div>
+          <div role="columnheader"><button data-key="2">표현</button></div>
+          <span id="found"></span>
+        </div>
+        <div id="scroll" tabindex="0" role="rowgroup" aria-label="표현 및 새 입력">
+          <div id="entries" role="presentation"></div>
+          <div id="drafts" role="presentation"></div>
+          <button id="more"><i data-i="plus"></i>행 추가</button>
+        </div>
+      </section>
+      <form id="connect" hidden autocomplete="off">
+        <div class="linkIcon" data-i="devices"></div><h2>기기 연결</h2>
+        <label for="code">PC 앱의 기기 연결 버튼에서 발급한 번호를 입력하세요.</label>
+        <div><input id="code" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" placeholder="연결 번호 8자리" aria-label="연결 번호 8자리"><button id="join">연결</button></div>
+        <output id="joinMsg" role="alert"></output>
+      </form>
+      <footer>
+        <button id="status" aria-live="polite"></button>
+        <button class="foot" id="reset" title="초기화"><i data-i="reset"></i><span>초기화</span></button>
+        <button class="foot" id="up" title="맨 위"><i data-i="up"></i><span>맨 위</span></button>
+        <button class="foot" id="down" title="입력 행으로 이동" aria-label="입력 행으로 이동" data-i="down"></button>
+      </footer>
+    </section>
+  </div>
+  <dialog id="modal" aria-labelledby="title"><div class="dialog-title"><h2 id="title"></h2><button id="close" class="ic" data-i="x" aria-label="닫기"></button></div><div id="inside"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+</main>
+<button id="return" hidden>이 창으로 돌아오기</button>
+</body>
+</html>

@@ -19,6 +19,7 @@ let token = native?'':read('device',''), owner=!!native, rows=read('rows',[]),re
 let filter=0,key=0,order=1,stars=new Set(read('stars',[])), editors=read('drafts',[]);
 let timer,toastTimer,spinTimer,inflight=false,manual=false,again=false,fault='',last=0,installEvent,pip;
 let deferredRender=false,ready=false,loaded=!!read('synced',false);
+let deleting=false,syncDone=Promise.resolve(),rowRev=read('rowRev',''),extraBlanks=false;
 const collator=new Intl.Collator('ko',{numeric:true,sensitivity:'base'});
 const fmt=n=>Number(n).toLocaleString('ko-KR');
 const topmost=on=>$('pin').setAttribute('aria-checked',String(on));
@@ -51,6 +52,7 @@ function status(){
   const n=dirtyRows.length;
   let state='ok',msg='동기화 완료',sym='cloud';
   if(!token){state='wait';msg='기기 연결';sym='devices'}
+  else if(deleting){state='busy';msg='삭제 중';sym='reset'}
   else if(blocked){state='error';msg='확인 필요 '+blocked+'건';sym='alert'}
   else if(inflight&&(n||!last||manual)){state='busy';msg=n?'저장 중':'동기화 중';sym='reset'}
   else if(fault){state='error';msg=fault+(n?' · '+n+'건 대기':'');sym='alert'}
@@ -91,12 +93,15 @@ function highlight(text,q){
 function cmd(action,sym,name,extra=''){
   return '<button data-action="'+action+'" title="'+name+'" aria-label="'+name+'" '+extra+'>'+icon(sym)+'</button>';
 }
+function trash(n){
+  return cmd('delete','trash',n+'번 행 삭제','class="remove"');
+}
 function item([n,b,c],q){
   const cat=kinds.indexOf(b),picked=stars.has(n);
   return '<div class="line item" role="row" data-n="'+n+'"><span class="number" role="cell">'+n+'</span>'+
     '<button class="badge c'+cat+'" data-action="category" title="유형으로 필터">'+esc(b||'미분류')+'</button>'+
     '<button class="expression" data-action="edit" title="표현 수정">'+(highlight(c,q)||'표현 입력')+'</button>'+
-    '<div class="actions">'+cmd('star','bookmark',picked?'즐겨찾기 해제':'즐겨찾기 추가','class="star" aria-pressed="'+picked+'"')+cmd('copy','copy','표현 복사')+'</div></div>';
+    '<div class="actions">'+cmd('star','bookmark',picked?'즐겨찾기 해제':'즐겨찾기 추가','class="star" aria-pressed="'+picked+'"')+cmd('copy','copy','표현 복사')+trash(n)+'</div></div>';
 }
 function editEl(d,n){
   const div=current().createElement('div');div.className='line item edit';div.dataset.editor=d.key;div.setAttribute('role','row');
@@ -113,7 +118,9 @@ function refreshEditor(div,d,n){
   div.querySelector('.number').textContent=label;
   div.querySelector('select').className='pick c'+kinds.indexOf(d.b);
   const a=div.querySelector('.actions');
-  const actions=d.issue?cmd('resolve','alert','저장 문제 확인','class="issue"'):d.pending?cmd('retry','reset','동기화 확인','class="'+(inflight?'busy':'')+'"'):dirty(d)||d.n?cmd('cancel','x',d.n?'편집 닫기':'입력 지우기'):'';
+  let actions=d.issue?cmd('resolve','alert','저장 문제 확인','class="issue"'):d.pending?cmd('retry','reset','동기화 확인','class="'+(inflight?'busy':'')+'"'):dirty(d)||d.n?cmd('cancel','x',d.n?'편집 닫기':'입력 지우기'):'';
+  if(d.n&&!dirty(d)&&!d.issue)actions+=trash(d.n);
+  if(!d.n&&!dirty(d)&&extraBlanks)actions+=cmd('dropBlank','trash','빈 행 삭제','class="remove"');
   if(a.dataset.view!==actions){a.dataset.view=actions;a.innerHTML=actions}
 }
 function size(text){
@@ -160,6 +167,7 @@ function render(){
   flush();entries.replaceChildren(frag);
   let next=tail()+1;
   const wanted=editors.filter(d=>d.append);
+  extraBlanks=wanted.filter(d=>!d.n).length>5;
   wanted.forEach((d,i)=>{
     const div=editor(d,d.n||next++);
     if(drafts.children[i]!==div)drafts.insertBefore(div,drafts.children[i]||null);
@@ -261,11 +269,97 @@ function discard(d){
   if(d.pending&&!d.issue)return;
   editors=editors.filter(e=>e!==d);cleanup();persist();render();
 }
+// The sheet uses row numbers, so a deleted row also moves every later bookmark.
+function acceptRows(data,removed=0){
+  if(!data.rows)return;
+  const next=data.rows;
+  const cuts=[];
+  if(removed)cuts.push(removed);
+  else if(rowRev&&rowRev!==data.rev){
+    let from=rowRev;
+    for(const change of data.deletions||[]){
+      if(change.before!==from)continue;
+      cuts.push(change.n);from=change.after;
+      if(from===data.rev)break;
+    }
+  }
+  const shifted=n=>{
+    for(const cut of cuts){
+      if(n===cut)return 0;
+      if(n>cut)n--;
+    }
+    return n;
+  };
+  if(cuts.length||next.length<rows.length){
+    const updated=new Set();
+    for(const n of stars){
+      const dest=shifted(n),old=find(n);
+      if(!dest||!old)continue;
+      const same=r=>r[1]===old[1]&&r[2]===old[2];
+      const row=next.find(r=>r[0]===dest);
+      if(row&&(same(row)||rows.length-next.length===cuts.length))updated.add(dest);
+      else {
+        const matches=next.filter(same);
+        if(matches.length===1)updated.add(matches[0][0]);
+      }
+    }
+    stars=updated;put('stars',[...stars]);
+    editors=editors.filter(d=>{
+      if(!d.n||d.pending)return true;
+      const dest=shifted(d.n),live=next.find(r=>r[0]===dest);
+      if(live&&live[1]===d.base[0]&&live[2]===d.base[1]){d.n=dest;return true}
+      if(!dirty(d)&&!d.issue)return false;
+      // Keep a concurrent, unsaved edit separate from the successor row.
+      Object.assign(d,{n:0,append:true,base:null,issue:'conflict'});
+      return true;
+    });
+  }
+  rows=next;rowRev=data.rev;loaded=true;
+  put('rows',rows);put('rowRev',rowRev);put('synced',true);
+}
+function askDelete(row){
+  if(!row||deleting)return;
+  if(!navigator.onLine||!rev){toast('시트에 연결한 뒤 삭제할 수 있습니다.');sync();return}
+  const [n,b,c]=row,seen=rev;
+  dialog(n+'번 행 삭제','<p id="deleteText">'+esc(b)+' · '+esc(c)+'</p>'+
+    '<small class="delete-note">구글 시트와 연결된 모든 기기에서 삭제됩니다.'+(n<tail()?' 뒤의 번호는 하나씩 당겨집니다.':'')+'</small>'+
+    '<div class="remove-actions"><button class="alt" id="cancelDelete">취소</button><button id="confirmDelete">'+icon('trash')+'삭제</button></div>');
+  $('cancelDelete').onclick=closeDialog;
+  $('cancelDelete').focus();
+  $('confirmDelete').onclick=async()=>{
+    if(deleting)return;
+    deleting=true;
+    $('confirmDelete').disabled=$('cancelDelete').disabled=$('close').disabled=true;
+    $('confirmDelete').textContent='삭제 중';
+    $('modal').oncancel=e=>e.preventDefault();
+    status();
+    let note='',checkAgain=false;
+    try{
+      await syncDone;
+      if(seen!==rev||find(n)?.[1]!==b||find(n)?.[2]!==c)throw Error('conflict');
+      if(editors.some(d=>d.n&&(dirty(d)||d.issue)))throw Error('draft');
+      const data=await call({op:'delete',token,id:uid(),n,base:[b,c],rev:seen});
+      if(data.deleted!==n||!Array.isArray(data.rows)||!data.rev)throw Error('verify');
+      acceptRows(data,n);rev=data.rev;last=Date.now();fault='';
+      cleanup();persist();render();
+      note=n+'번 행을 삭제했습니다.';
+    }catch(e){
+      note=({conflict:'시트가 변경됐습니다. 최신 목록에서 행을 다시 확인하세요.',formula:'수식이 있는 행은 삭제할 수 없습니다.',draft:'수정 중인 행을 먼저 저장하거나 취소하세요.',offline:'인터넷 연결을 확인하세요.'})[e.message]||'삭제 결과를 확인하지 못해 시트를 다시 불러옵니다.';
+      checkAgain=true;
+    }finally{
+      deleting=false;$('close').disabled=false;$('modal').oncancel=null;
+      closeDialog();status();toast(note);
+      if(checkAgain||again||manual||editors.some(writable)){again=false;schedule(80)}
+    }
+  };
+}
 function interact(e){
   const btn=e.target.closest('button[data-action]');if(!btn)return;
   const div=btn.closest('.item'),n=Number(div.dataset.n),r=find(n);
   let d=editors.find(x=>x.key===div.dataset.editor);
   switch(btn.dataset.action){
+    case 'delete':askDelete(r||find(d?.n));break;
+    case 'dropBlank':if(d&&!d.n&&!dirty(d))discard(d);break;
     case 'star':
       if(stars.has(n))stars.delete(n);else stars.add(n);
       put('stars',[...stars]);render();break;
@@ -300,10 +394,13 @@ function flashSave(){
 }
 async function sync(force=false){
   if(!token||!ready)return;
+  if(deleting){again=true;return}
   if(editors.some(d=>d.composing)){if(force)manual=true;schedule(500);return}
   if(force)manual=true;
   if(inflight){again=true;return}
   inflight=true;
+  let release;
+  syncDone=new Promise(done=>{release=done});
   const forceNow=manual;manual=false;
   const jobs=editors.filter(d=>writable(d)&&!d.composing&&(forceNow||d.pending||!(d.due>Date.now()))).slice(0,12);
   const writes=jobs.map(d=>d.pending??={n:d.n,b:d.b,c:d.c,base:d.base,id:uid()});
@@ -313,9 +410,7 @@ async function sync(force=false){
     const data=await call({op:'sync',token,rev,writes});
     if(!data.rev||!Array.isArray(data.acks))throw Error('network');
     owner=data.owner;
-    if(data.rows){
-      rows=data.rows;put('rows',rows);loaded=true;put('synced',true);
-    }
+    acceptRows(data);
     rev=data.rev;
     let applied=0;
     for(const ack of data.acks){
@@ -349,7 +444,7 @@ async function sync(force=false){
       toast(fault+(writes.length?' · 기기에 임시 저장했습니다.':''));jobs.forEach(d=>d.warned=true);
     }
   }finally{
-    inflight=false;status();
+    inflight=false;release();status();
     for(const d of jobs){
       const el=root.querySelector('[data-editor="'+d.key+'"]');
       if(el)refreshEditor(el,d,el.querySelector('.number').textContent);
@@ -370,7 +465,7 @@ function connect(){
     dialog('기기 연결','<p>이 기기는 사전에 연결되어 있습니다.</p><button id="unlink" class="alt">이 기기에서 연결 해제</button>');
     $('unlink').onclick=()=>{
       if(editors.some(dirty)){$('inside').innerHTML='<p>저장 대기 중인 입력을 먼저 확인하세요.</p>';return}
-      ['device','rows','synced','stars','drafts'].forEach(k=>localStorage.removeItem(storeKey+k));location.reload();
+      ['device','rows','rowRev','synced','stars','drafts'].forEach(k=>localStorage.removeItem(storeKey+k));location.reload();
     };
     return;
   }
@@ -472,6 +567,20 @@ $('scroll').addEventListener('focusout',leaveEdit);
 $('scroll').addEventListener('focusin',e=>{
   if(e.target.classList.contains('entry'))size(e.target);
 });
+// Keep the active field visible when rotation or a soft keyboard resizes the list.
+function centerEditor(){
+  const field=current().activeElement;
+  if(!field?.matches('.entry,.pick')||!root.contains(field))return;
+  field.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+}
+if('ResizeObserver' in window){
+  let settle;
+  new ResizeObserver(()=>{
+    centerEditor();
+    // WebKit can restore its old scroll position on the next orientation frame.
+    clearTimeout(settle);settle=setTimeout(centerEditor,120);
+  }).observe($('scroll'));
+}
 document.addEventListener('keydown',keyboard);
 $('reset').onclick=reset;$('up').onclick=()=>go();$('down').onclick=()=>enterNew(false);
 $('new').onclick=()=>enterNew();$('more').onclick=addRows;$('close').onclick=closeDialog;

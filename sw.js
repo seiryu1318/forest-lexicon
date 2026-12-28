@@ -1,4 +1,4 @@
-const prefix='forest-lexicon-v', cacheId=prefix+'2';
+const prefix='forest-lexicon-v', cacheId=prefix+'3';
 const files=['./','./index.html','./pc.html','./mobile.html','./assets/forest.webp','./assets/icon.svg','./assets/open.png','./assets/icon-192.png','./assets/icon-512.png','./assets/apple-touch-icon.png','./assets/pretendard.woff2','./style.css','./icons.js','./app.js','./manifest.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(cacheId);
